@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drohnenflug über fünf Weihnachtsmärkte — Projekt Weihnachten</title>
+<meta name="description" content="Projekt – Weihnachten, Thema Weihnachtsmarkt: ein Drohnenflug auf einer echten Karte — Nürnberg, Dresden, Wien, München, Köln.">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="progress" id="progress"></div>
+
+<header class="hud">
+  <span class="brand"><b>✦ Drohnenflug</b> <span class="hud-sub">· Weihnachtsmärkte</span></span>
+  <span class="hud-mid">
+    <span class="alt" id="hud-alt">Höhe ca. 160 km</span>
+    <span class="counter" id="hud-market">Start · 0 / 5</span>
+  </span>
+  <span class="hud-right">
+    <button id="btn-snow" type="button" aria-pressed="true">❄ Schnee</button>
+    <button id="btn-cinema" type="button" class="btn-cinema">▶ Film</button>
+    <button id="btn-overview" type="button">Übersicht</button>
+    <button id="btn-sources" type="button">Quellen</button>
+  </span>
+</header>
+
+<!-- ============ MAP ============ -->
+<main id="map" aria-label="Karte mit den fünf Weihnachtsmärkten"></main>
+
+<!-- v5: nur noch Schnee (dezent) + Letterbox — Filmkorn und Bokeh entfernt -->
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="cinema-bar top" aria-hidden="true"></div>
+<div class="cinema-bar bottom" aria-hidden="true"><span id="cinema-cap">DROHNENFLUG</span><span id="cinema-alt"></span></div>
+
+<!-- Fallback: precise SVG map, shown only if Leaflet cannot load -->
+<div id="map-fallback" hidden>
+  <p class="fb-note">Die interaktive Karte konnte nicht geladen werden (kein Internet für die Kartendaten). Die Städte liegen hier an ihren echten Positionen — tippe auf eine Stadt, um ihren Markt zu öffnen.</p>
+  <svg id="fb-svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Karte: Köln im Westen, Dresden im Osten, Wien im Südosten, München im Süden, Nürnberg in der Mitte"></svg>
+</div>
+
+<div class="compass" aria-hidden="true"><span>N</span><i>▲</i></div>
+
+<!-- Intro: full-screen hero moment, lots of empty space -->
+<section class="intro" id="intro">
+  <div class="intro-inner">
+    <p class="kicker">Projekt – Weihnachten · Weihnachtsmarkt</p>
+    <h1>Fünf Märkte.<br>Ein Flug. <em>Auf der Karte.</em></h1>
+    <p class="lead">Die Drohne fliegt nicht nach unten durch eine Liste — sie fliegt über die Karte, in die richtige Himmelsrichtung.</p>
+    <p class="where-line"><b>Köln</b> im Westen &nbsp;·&nbsp; <b>Dresden</b> im Osten &nbsp;·&nbsp; <b>Wien</b> im Südosten &nbsp;·&nbsp; <b>München</b> im Süden &nbsp;·&nbsp; <b>Nürnberg</b> in der Mitte</p>
+    <div class="cta">
+      <button id="btn-start" type="button">Flug starten → Nürnberg</button>
+      <button id="btn-start-cinema" type="button" class="ghost btn-cinema">▶ Film abspielen — alle 5 Märkte nacheinander</button>
+      <button id="btn-intro-close" type="button" class="ghost">Nur die Karte zeigen</button>
+    </div>
+  </div>
+</section>
+
+<!-- Route: one slim floating pill -->
+<nav class="route" aria-label="Flugroute">
+  <button id="btn-prev" type="button" disabled aria-label="Vorheriger Markt">‹</button>
+  <div class="route-dots" id="route-dots"></div>
+  <span class="route-label" id="route-label">5 Märkte · ca. 1.766 km</span>
+  <button id="btn-cinema-route" type="button" class="btn-cinema" data-icon="1" aria-label="Film abspielen">▶</button>
+  <button id="btn-next" type="button" class="primary">Weiterflug →</button>
+</nav>
+
+<!-- Detail panel -->
+<aside class="panel" id="panel" aria-label="Markt im Detail" hidden>
+  <button id="btn-close-panel" type="button" aria-label="Panel schließen und zur Übersicht fliegen">✕</button>
+  <div id="panel-content"></div>
+  <div class="panel-nav">
+    <button id="btn-panel-prev" type="button">← Vorheriger Markt</button>
+    <button id="btn-panel-next" type="button" class="primary">Weiterflug →</button>
+  </div>
+</aside>
+
+<!-- Sources modal -->
+<div class="modal" id="sources-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-label="Quellen und Hinweise">
+    <button id="btn-close-sources" type="button" aria-label="Schließen">✕</button>
+    <h2>Quellen &amp; Hinweise</h2>
+    <p>Alle Daten wurden im Dezember 2026 im Web geprüft. Alle Fotos sind echte Fotos von Wikimedia Commons, keine KI-Bilder.</p>
+    <ul>
+      <li><b>Nürnberg:</b> tourismus.nuernberg.de — Christkindlesmarkt, 27. Nov.–24. Dez. 2026, rund 180 Stände, Prolog 27. Nov., 17.30 Uhr, Christkind 16–19 Jahre, zwei Jahre gewählt. Name „Nora Falk, zweites Jahr 2026“ nur aus zweiter Quelle (christmastravelguide.com), nicht von der offiziellen Seite im Wortlaut bestätigt.</li>
+      <li><b>Dresden:</b> offizielle Striezelmarkt-Seite, zitiert in mehreren 2026-Führern — 25. Nov.–24. Dez. 2026, 592. Ausgabe, erstmals 1434 erwähnt, über 200 Händler, Stollenfest 5. Dez. 2026, Pyramide 14,61 m.</li>
+      <li><b>Wien:</b> Stadt Wien / christkindlmarkt.at, zitiert in mehreren 2026-Führern — 13. Nov.–26. Dez. 2026, rund 97 Stände (eine Quelle nennt 96), Eistraum über 3.000 m², ca. 300 m Wege, bis 6. Jan. 2027, 31. Dez. geschlossen.</li>
+      <li><b>München:</b> Stadt München (muenchen.de), zitiert in mehreren 2026-Führern — 20. Nov.–24. Dez. 2026, 138 Stände (eine Quelle nennt 137), 22. Nov. geschlossen, Baum ca. 22 m aus Sauerlach, über 3.000 LEDs, Kripperlmarkt seit 1757, Krampuslauf 13. Dez., 15–17 Uhr.</li>
+      <li><b>Köln:</b> Kölner Weihnachtsmärkte 2026 — 16. Nov.–23. Dez. 2026, über 120 Stände (eine Quelle nennt 140), Domtürme 157 m, 22. Nov. geschlossen; Heinzels Wintermärchen ab 23. Nov. (Alter Markt bis 23. Dez., Heumarkt bis 10. Jan. 2027).</li>
+      <li><b>Entfernungen</b> (Straßenkilometer, ca.): Rome2Rio (Nürnberg–Dresden ca. 308 km), routefare.eu (Dresden–Wien ca. 481 km, Wien–München ca. 402 km, München–Köln ca. 575 km). Gesamt ca. 1.766 km.</li>
+      <li><b>Karte:</b> Leaflet mit OpenStreetMap-Daten, dunkle Kacheln von Esri World Dark Gray, Fallback Standard-OpenStreetMap (© OpenStreetMap-Mitwirkende, © Esri).</li>
+      <li><b>Fotos:</b> Nürnberg weit: Magnus Gertkemper, CC BY-SA 2.0 de · Detail: Jan Öztürk-Lettau, CC BY 3.0 · Lichter: Marco Nürnberger, CC BY 2.0 · Sterne: Stoschmidt, CC BY 3.0. Dresden weit: Leonhard Lenz, CC0 · Detail: Dietmar Rabich, CC BY-SA 4.0 · Altmarkt bei Nacht: Leonhard Lenz, CC0 · Pflaumentoffel: Unukorno, CC BY-SA 3.0. Wien weit: böhringer friedrich, CC BY-SA 3.0 at · Detail: rufre@lenz-nenning.at, CC BY-SA 3.0 at · Rathaus bei Nacht: Max Pfandl, CC BY 2.0 · Panorama: böhringer friedrich, CC BY-SA 3.0 at. München weit: Ashwin Chandrasekaran, CC BY 2.0 · Detail: Usien, CC BY-SA 3.0 · Kripperlmarkt: Richard Huber, CC BY-SA 3.0 · Rathaus im Schnee 2022: Strubbl, CC BY-SA 4.0. Köln weit: Superbass, CC BY-SA 3.0 · Detail: Franz Gerd Frank, CC BY-SA 4.0 · Holzfiguren: -wuppertaler, CC BY-SA 4.0 · Dom bei Nacht 2011: Michael Wittwer, CC BY-SA 4.0. Alle via Wikimedia Commons — 20 Fotos, 4 pro Markt.</li>
+    </ul>
+    <p class="note"><b>Ehrlicher Hinweis:</b> Echte Drohnen-Luftbilder standen für alle fünf Märkte nicht unter freier Lizenz zur Verfügung. Der „Drohnenflug“ ist deshalb eine Simulation auf einer echten Karte: Die Karte fliegt und zoomt zwischen den echten Koordinaten der Märkte, die Höhenangabe ist eine Inszenierung, keine Messung. Die Fotos zeigen die echten Märkte und Plätze. — Projekt – Weihnachten, Thema: Weihnachtsmarkt. Stand: Dezember 2026.</p>
+  </div>
+</div>
+
+<!-- ============ MARKET TEMPLATES (verified text, v1) ============ -->
+<template id="tpl-nuernberg">
+  <p class="p-num">Landung 01 · Nürnberg</p>
+  <h2>Nürnberg</h2>
+  <p class="p-market">Nürnberger Christkindlesmarkt</p>
+  <p class="p-place">Hauptmarkt, Altstadt — vor der Frauenkirche · 49,4521° N, 11,0767° O</p>
+  <span class="dates">27. November – 24. Dezember 2026</span>
+  <figure><img src="assets/nuernberg-wide.jpg" alt="Der Nürnberger Hauptmarkt bei Nacht: die Frauenkirche über den rot-weiß gestreiften Dächern des Christkindlesmarkts"><figcaption>Hauptmarkt bei Nacht — die Frauenkirche über den Buden.</figcaption></figure>
+  <figure><img src="assets/nuernberg-detail.jpg" alt="Lebkuchenherzen mit der Aufschrift Gruß vom Nürnberger Christkindlesmarkt"><figcaption>Lebkuchenherzen vom Christkindlesmarkt.</figcaption></figure>
+  <figure><img src="assets/nuernberg-lights.jpg" alt="Verschwommene goldene Lichter vor blauem Abendhimmel über dem Christkindlesmarkt"><figcaption>Lichter-Bokeh am Laufer Tor — der Markt bei Nacht.</figcaption></figure>
+  <figure><img src="assets/nuernberg-sterne.jpg" alt="Ein Stand mit leuchtenden Herrnhuter Sternen in Rot, Orange und Weiß unter einem rot-weiß gestreiften Dach"><figcaption>Herrnhuter Sterne an einem Stand — rot-weiß wie die Budendächer.</figcaption></figure>
+  <h3>Ein Städtlein aus Holz und Tuch</h3>
+  <p>So nennt Nürnberg seinen Markt selbst: rund 180 Buden aus Holz, die Dächer aus rot-weißem Tuch. Der Hauptmarkt liegt mitten in der Altstadt, die Frauenkirche steht direkt daneben — von ihrem Balkon aus wird der Markt eröffnet.</p>
+  <p>Am Freitag, 27. November 2026, um 17.30 Uhr spricht das Christkind den Prolog: „Ihr Herrn und Fraun, die Ihr einst Kinder wart …“ Das Christkind ist keine Figur und keine Puppe. Es ist eine junge Nürnbergerin zwischen 16 und 19 Jahren, für zwei Jahre gewählt. 2026 ist Nora Falk im zweiten und letzten Jahr ihrer Amtszeit.</p>
+  <p>Dazu isst man Nürnberger Rostbratwürste und Elisenlebkuchen — und trinkt Glühwein, während es nach Zimt und gebrannten Mandeln riecht.</p>
+  <aside class="only"><h4>Nur hier</h4><p>Das Christkind: Eine echte, gewählte Nürnbergerin eröffnet den Markt mit einem Prolog vom Balkon der Frauenkirche — das gibt es so nur in Nürnberg.</p></aside>
+  <table class="facts">
+    <tr><th>Ort</th><td>Hauptmarkt, 90402 Nürnberg</td></tr>
+    <tr><th>Datum 2026</th><td>27. November – 24. Dezember, täglich 10–21 Uhr; 24. Dezember 10–14 Uhr</td></tr>
+    <tr><th>Stände</th><td>rund 180, aus Holz, mit rot-weißem Tuch</td></tr>
+    <tr><th>Spezialität</th><td>Nürnberger Rostbratwürste, Elisenlebkuchen</td></tr>
+  </table>
+  <p class="ro"><b>Pe scurt, în română:</b> Târgul din Nürnberg se deschide de o fată aleasă pe doi ani, Christkind, care rostește un prolog de pe balconul bisericii Frauenkirche. Sunt circa 180 de tarabe din lemn, cu acoperișuri roșu-alb.</p>
+</template>
+
+<template id="tpl-dresden">
+  <p class="p-num">Landung 02 · Dresden</p>
+  <h2>Dresden</h2>
+  <p class="p-market">Dresdner Striezelmarkt</p>
+  <p class="p-place">Altmarkt, Altstadt — gegenüber dem Kulturpalast · 51,0504° N, 13,7373° O</p>
+  <span class="dates">25. November – 24. Dezember 2026</span>
+  <figure><img src="assets/dresden-wide.jpg" alt="Der Dresdner Striezelmarkt bei Nacht auf dem Altmarkt: Buden, Riesenrad und Lichter"><figcaption>Striezelmarkt bei Nacht auf dem Altmarkt.</figcaption></figure>
+  <figure><img src="assets/dresden-detail.jpg" alt="Der große hölzerne Schwibbogen des Striezelmarkts mit der Aufschrift Dresdner Striezelmarkt"><figcaption>Der große Schwibbogen — größer als ein Haus.</figcaption></figure>
+  <figure><img src="assets/dresden-altmarkt2.jpg" alt="Der Striezelmarkt bei Nacht: großer Weihnachtsbaum, Riesenrad und volle Budengassen auf dem Altmarkt"><figcaption>Der Altmarkt bei Nacht — Baum, Riesenrad und die Buden der 591. Ausgabe 2025.</figcaption></figure>
+  <figure><img src="assets/dresden-pflaumentoffel.jpg" alt="Die große Pflaumentoffel-Figur auf dem Altmarkt: ein lächelndes Männchen aus dunklen Pflaumen mit Zylinder"><figcaption>Der große Pflaumentoffel auf dem Altmarkt — das Männchen aus Backpflaumen.</figcaption></figure>
+  <h3>Der älteste Markt Deutschlands</h3>
+  <p>Der Striezelmarkt wurde 1434 zum ersten Mal erwähnt. 2026 ist seine 592. Ausgabe — die Stadt nennt ihn den ältesten Weihnachtsmarkt Deutschlands. Sein Name kommt vom „Striezel“, dem alten Wort für den Kuchen, den wir heute Stollen nennen.</p>
+  <p>Am Samstag, 5. Dezember 2026, ist Stollenfest: Ein Riesenstollen von über drei Tonnen wird in einer Parade durch die Altstadt zum Altmarkt getragen und dort mit dem Dresdner Stollenmesser angeschnitten. Der echte Dresdner Christstollen trägt ein Siegel mit August dem Starken.</p>
+  <p>Über den Buden dreht sich die begehbare Weihnachtspyramide aus dem Erzgebirge — 14,61 Meter hoch, die größte ihrer Art. Daneben stehen der Pflaumentoffel, ein kleines Männchen aus Backpflaumen, und Holzfiguren aus dem Erzgebirge: Nussknacker, Räuchermännchen, Schwibbögen.</p>
+  <aside class="only"><h4>Nur hier</h4><p>Das Stollenfest: Ein über drei Tonnen schwerer Riesenstollen wird durch die Altstadt getragen und auf dem Altmarkt angeschnitten — am 5. Dezember 2026.</p></aside>
+  <table class="facts">
+    <tr><th>Ort</th><td>Altmarkt, 01067 Dresden</td></tr>
+    <tr><th>Datum 2026</th><td>25. November – 24. Dezember; 25. November 16–21 Uhr, sonst täglich 10–21 Uhr; 24. Dezember 10–14 Uhr</td></tr>
+    <tr><th>Stände</th><td>über 200 Händler</td></tr>
+    <tr><th>Spezialität</th><td>Dresdner Christstollen, Pulsnitzer Pfefferkuchen, Pflaumentoffel</td></tr>
+  </table>
+  <p class="ro"><b>Pe scurt, în română:</b> Cel mai vechi târg de Crăciun din Germania, atestat din 1434. Pe 5 decembrie se taie un cozonac Stollen uriaș, de peste trei tone, iar piramida de lemn de 14,61 m este cea mai mare de acest fel din lume.</p>
+</template>
+
+<template id="tpl-wien">
+  <p class="p-num">Landung 03 · Wien</p>
+  <h2>Wien</h2>
+  <p class="p-market">Wiener Christkindlmarkt</p>
+  <p class="p-place">Rathausplatz, 1010 Wien — vor dem neugotischen Rathaus · 48,2082° N, 16,3738° O</p>
+  <span class="dates">13. November – 26. Dezember 2026</span>
+  <figure><img src="assets/wien-wide.jpg" alt="Der Wiener Christkindlmarkt am Rathausplatz: Buden vor dem neugotischen Rathaus"><figcaption>Christkindlmarkt am Rathausplatz.</figcaption></figure>
+  <figure><img src="assets/wien-detail.jpg" alt="Kerzen und Christbaumschmuck an einem Stand des Wiener Christkindlmarkts"><figcaption>Kerzenstand auf dem Markt.</figcaption></figure>
+  <figure><img src="assets/wien-rathaus-nacht.jpg" alt="Das Wiener Rathaus bei Nacht im Schnee, mit Weihnachtsbaum, roten Herzen in den Bäumen und Buden davor"><figcaption>Das Rathaus bei Nacht — Schnee, Baum und Buden im Rathauspark.</figcaption></figure>
+  <figure><img src="assets/wien-panorama.jpg" alt="Panorama des Wiener Rathauses am Tag, mit den Buden des Christkindlmarkts direkt vor der Fassade"><figcaption>Das Rathaus am Tag — die Buden stehen direkt vor der Fassade.</figcaption></figure>
+  <h3>Ein Markt, auf dem man Schlittschuh läuft</h3>
+  <p>Der Wiener Christkindlmarkt füllt den Platz vor dem neugotischen Rathaus. Rund 97 Stände stehen hier, und der Rathauspark gehört dazu: Bäume voller Lichter, ein Kinderweg — und Eis.</p>
+  <p>Der Eistraum ist mehr als eine Eisbahn: über 3.000 Quadratmeter Eis, mit rund 300 Metern Wegen, die sich durch den Rathauspark schlängeln. Er läuft vom 13. November 2026 bis zum 6. Januar 2027, täglich 10–22 Uhr, am 31. Dezember geschlossen. Man kann also nach dem Marktbesuch noch Schlittschuh laufen — mitten in Wien, unter den Bäumen.</p>
+  <p>Und in Wien trinkt man keinen Glühwein, sondern Punsch. Die Tassen sind jedes Jahr neu gestaltet und werden gesammelt.</p>
+  <aside class="only"><h4>Nur hier</h4><p>Der Eistraum: 300 Meter Eiswege durch den Rathauspark — Schlittschuhlaufen direkt neben dem Weihnachtsmarkt, bis zum 6. Januar 2027.</p></aside>
+  <table class="facts">
+    <tr><th>Ort</th><td>Rathausplatz, 1010 Wien</td></tr>
+    <tr><th>Datum 2026</th><td>13. November – 26. Dezember, täglich 10–22 Uhr; 24. Dezember 10–18.30 Uhr</td></tr>
+    <tr><th>Stände</th><td>rund 97 (Stadt Wien; eine Quelle nennt 96)</td></tr>
+    <tr><th>Spezialität</th><td>Punsch — und der Eistraum im Rathauspark</td></tr>
+  </table>
+  <p class="ro"><b>Pe scurt, în română:</b> Târgul din fața primăriei neogotice are circa 97 de tarabe, iar în parc e un patinoar uriaș, Eistraum, cu peste 3.000 m² de gheață și 300 m de alei printre copaci. Aici se bea Punsch, nu Glühwein.</p>
+</template>
+
+<template id="tpl-muenchen">
+  <p class="p-num">Landung 04 · München</p>
+  <h2>München</h2>
+  <p class="p-market">Münchner Christkindlmarkt</p>
+  <p class="p-place">Marienplatz, Altstadt — vor dem Neuen Rathaus · 48,1371° N, 11,5754° O</p>
+  <span class="dates">20. November – 24. Dezember 2026</span>
+  <figure><img src="assets/muenchen-wide.jpg" alt="Blick von oben auf den Münchner Marienplatz im Advent: Neues Rathaus, Frauenkirche und der Christkindlmarkt unten"><figcaption>Marienplatz von oben — Neues Rathaus und Frauenkirche.</figcaption></figure>
+  <figure><img src="assets/muenchen-detail.jpg" alt="Ein Stand mit Strohsternen und Strohfiguren auf dem Münchner Christkindlmarkt"><figcaption>Strohsterne an einem Stand.</figcaption></figure>
+  <figure><img src="assets/muenchen-kripperlmarkt.jpg" alt="Der Kripperlmarkt vor dem Alten Peter bei Nacht: ein Stand mit hölzernen Krippenfiguren unter dem Turm"><figcaption>Der Kripperlmarkt vor dem Alten Peter bei Nacht — Krippenfiguren unter dem Turm.</figcaption></figure>
+  <figure><img src="assets/muenchen-rathaus2022.jpg" alt="Schnee über dem Marienplatz: das Neue Rathaus, volle Budengassen und ein Glühweinstand"><figcaption>Schnee auf dem Marienplatz — das Neue Rathaus über dem Markt, Glühweinstand rechts.</figcaption></figure>
+  <h3>Der Markt, der auch eine Krippe verkauft</h3>
+  <p>Der Münchner Christkindlmarkt steht auf dem Marienplatz, vor dem Neuen Rathaus, seit 1972 an diesem Platz — seine Wurzeln reichen bis zu den Nikolausmärkten des Mittelalters. 2026 öffnet er zum ersten Mal schon am 20. November, dem Freitag vor Totensonntag. Am Totensonntag selbst, dem 22. November, bleibt er geschlossen.</p>
+  <p>Der Baum vor dem Rathaus ist eine etwa 22 Meter hohe Weißtanne aus Sauerlach, mit über 3.000 LED-Lichtern. Sie wurde am 20. November um 17 Uhr zum ersten Mal angezündet.</p>
+  <p>Das Besondere liegt ein paar Schritte weiter, vor der Kirche Alter Peter: der Kripperlmarkt. Er ist seit 1757 belegt, und die Stadt nennt ihn den größten Krippenmarkt Deutschlands. Hier gibt es nur Krippen — ganze Krippen, einzelne Figuren, Ställe in jeder Größe, dazu Laternen und das Futter für Ochs und Esel.</p>
+  <aside class="only"><h4>Nur hier</h4><p>Der Kripperlmarkt vor dem Alten Peter: ein ganzer Markt nur für Krippen — seit 1757, der größte seiner Art in Deutschland.</p></aside>
+  <table class="facts">
+    <tr><th>Ort</th><td>Marienplatz, 80331 München</td></tr>
+    <tr><th>Datum 2026</th><td>20. November – 24. Dezember; Mo–Sa 10–21 Uhr, So 10–20 Uhr; 22. November geschlossen; 24. Dezember 10–14 Uhr</td></tr>
+    <tr><th>Stände</th><td>138</td></tr>
+    <tr><th>Spezialität</th><td>Krippen vom Kripperlmarkt, Strohsterne, Glühwein — und der Krampuslauf am 13. Dezember, 15–17 Uhr</td></tr>
+  </table>
+  <p class="ro"><b>Pe scurt, în română:</b> La München, lângă târgul principal, e Kripperlmarkt, o piață întreagă doar cu scene ale Nașterii, atestată din 1757 — cea mai mare de acest fel din Germania. Târgul e închis pe 22 noiembrie, de Totensonntag.</p>
+</template>
+
+<template id="tpl-koeln">
+  <p class="p-num">Landung 05 · Köln</p>
+  <h2>Köln</h2>
+  <p class="p-market">Weihnachtsmarkt am Dom</p>
+  <p class="p-place">Roncalliplatz, direkt vor dem Kölner Dom · 50,9375° N, 6,9603° O</p>
+  <span class="dates">16. November – 23. Dezember 2026</span>
+  <figure><img src="assets/koeln-wide.jpg" alt="Der Kölner Weihnachtsmarkt am Dom von oben: rote Dächer, Lichter und der große Weihnachtsbaum"><figcaption>Weihnachtsmarkt am Dom von oben.</figcaption></figure>
+  <figure><img src="assets/koeln-detail.jpg" alt="Der Eingang zum Weihnachtsmarkt am Kölner Dom mit Sternen, dahinter der Dom und der Weihnachtsbaum"><figcaption>Eingang zum Markt am Dom.</figcaption></figure>
+  <figure><img src="assets/koeln-roncalli2.jpg" alt="Ein Stand auf dem Roncalliplatz mit bunten Holzfiguren: Matrjoschkas, Weihnachtsmänner und kleine Tannenbäume"><figcaption>Holzfiguren an einem Stand auf dem Roncalliplatz — Matrjoschkas und Tannenbäume.</figcaption></figure>
+  <figure><img src="assets/koeln-dom2011.jpg" alt="Der Kölner Dom bei Nacht, davor der große beleuchtete Weihnachtsbaum und die roten Dächer der Buden"><figcaption>Der Dom bei Nacht — der große Baum und die roten Dächer der Buden.</figcaption></figure>
+  <h3>Ein Markt unter einem Dach aus Licht</h3>
+  <p>Der Weihnachtsmarkt am Dom steht auf dem Roncalliplatz, direkt unter den 157 Meter hohen Türmen des Kölner Doms — UNESCO-Welterbe. Über den Ständen spannt sich ein Lichterdach, abends das Bild, das man von Köln kennt: rotes Dach, goldenes Licht, dunkler Stein dahinter.</p>
+  <p>Über 120 Stände stehen hier, dazu eine Bühne mit über hundert kostenlosen Auftritten in der Saison — Orchester, Bands, Kinderprogramme. Der Markt läuft vom 16. November bis zum 23. Dezember 2026 und ist am 22. November, Totensonntag, geschlossen.</p>
+  <p>Wenige Minuten zu Fuß entfernt liegt der zweite Kölner Markt, der zum Dom gehört wie die Sage zur Stadt: Heinzels Wintermärchen auf Alter Markt und Heumarkt, benannt nach den Heinzelmännchen — den Hausgeistern, die nachts heimlich die Arbeit der Kölner erledigten, bis eine neugierige Schneidersfrau Erbsen auf die Treppe streute, um sie zu ertappen.</p>
+  <aside class="only"><h4>Nur hier</h4><p>Die Heinzelmännchen: Kölns eigene Hausgeister haben einen eigenen Markt — Heinzels Wintermärchen, wenige Minuten vom Dom entfernt.</p></aside>
+  <table class="facts">
+    <tr><th>Ort</th><td>Roncalliplatz, 50667 Köln, vor dem Kölner Dom</td></tr>
+    <tr><th>Datum 2026</th><td>16. November – 23. Dezember; So–Mi 11–21 Uhr, Do–Fr 11–22 Uhr, Sa 10–22 Uhr; 22. November geschlossen</td></tr>
+    <tr><th>Stände</th><td>über 120</td></tr>
+    <tr><th>Spezialität</th><td>Das Lichterdach über den Ständen, die Bühne mit über 100 kostenlosen Auftritten — und die Heinzelmännchen nebenan</td></tr>
+  </table>
+  <p class="ro"><b>Pe scurt, în română:</b> Târgul de la Dom, sub turnurile de 157 m, are un „acoperiș” de lumini și peste 120 de tarabe. La câțiva pași e piața Heinzelmännchen, spiridușii care, spune legenda, lucrau noaptea în locul oamenilor, până când soția unui croitor a presărat mazăre pe scări ca să-i prindă.</p>
+</template>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
