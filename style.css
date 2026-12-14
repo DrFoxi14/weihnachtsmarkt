@@ -48,9 +48,15 @@ p{margin:0 0 1.1em}
 }
 
 /* ---------- Map ---------- */
-#map{position:fixed;inset:0;z-index:1;background:var(--bg);animation:mapIn 1.4s ease both}
+/* v5.1: map background = Esri dark-grey tile base (#414143, sampled from a
+   real tile), NOT burgundy. Leaflet's fly animation scales the loaded
+   tiles instead of fetching mid-zoom tiles, so from a landed zoom-16
+   city the tiles shrink to a small fragment mid-flight — with a
+   burgundy background that read as "the map disappeared". On grey,
+   the uncovered area is invisible: it reads as dark map, not a hole. */
+#map{position:fixed;inset:0;z-index:1;background:#414143;animation:mapIn 1.4s ease both}
 @keyframes mapIn{from{opacity:0}to{opacity:1}}
-.leaflet-container{font-family:var(--sans);background:var(--bg)}
+.leaflet-container{font-family:var(--sans);background:#414143}
 .leaflet-div-icon{background:transparent;border:none}
 .leaflet-control-attribution{background:transparent!important;color:rgba(246,239,227,.45)!important;
   font-size:9px!important}

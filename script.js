@@ -98,6 +98,7 @@
   var panel = $('panel'), panelContent = $('panel-content'), intro = $('intro');
   var current = -1; // index into MARKETS, -1 = overview
   var map = null, markers = [], bounds = null, pendingOpen = -1, flying = false;
+  var flightStage = null, stagedTarget = -1, stagedCaption = '';
   var routeLine = null, legMarkers = [];
   /* Route visibility: the gold route line must NEVER be visible zoomed in.
      Bug v2: Leaflet scales the whole overlay SVG during flyTo zoom
@@ -167,17 +168,20 @@
   }
   function snowInit() {
     snowResize();
-    var n = window.innerWidth <= 760 ? 22 : 36; // v5: snow subtle, not dense
+    // v5.1: richer snow, still luxury-subtle — about twice as many flakes,
+    // most small and faint, a few larger and softer for depth, all slow.
+    var n = window.innerWidth <= 760 ? 42 : 72;
     flakes = [];
     for (var i = 0; i < n; i++) {
+      var big = Math.random() < 0.15;
       flakes.push({
         x: Math.random() * snowCanvas.width,
         y: Math.random() * snowCanvas.height,
-        r: 0.6 + Math.random() * 1.4,
-        s: 0.2 + Math.random() * 0.6,
+        r: big ? 2.4 + Math.random() * 1.0 : 0.7 + Math.random() * 1.6,
+        s: 0.25 + Math.random() * 0.65,
         ph: Math.random() * Math.PI * 2,
         ps: 0.002 + Math.random() * 0.004,
-        o: 0.15 + Math.random() * 0.3
+        o: big ? 0.08 + Math.random() * 0.07 : 0.2 + Math.random() * 0.35
       });
     }
   }
@@ -292,6 +296,7 @@
   function flyOverview() {
     if (!map || !bounds) { updateHUD(); return; }
     flying = true;
+    flightStage = null; stagedTarget = -1;
     var pad = overviewPadding();
     setRouteVisible(false);
     setFlyingUI(true, 'RÜCKFLUG · ZUR ÜBERSICHT');
@@ -313,9 +318,33 @@
     hidePanelForFlight();
     if (!map) { openPanel(i); return; } // fallback: no map, panel only
     var caption = 'DROHNENFLUG · ' + (prev >= 0 ? MARKETS[prev].name + ' → ' : '') + MARKETS[i].name;
-    startCityFlight(i, caption);
+    startCityFlight(i, caption, prev >= 0);
   }
-  function startCityFlight(i, caption) {
+  function startCityFlight(i, caption, fromCity) {
+    // v5.1 staged flight (city -> city only): a direct flyToBounds from a
+    // landed city never loads mid-zoom tiles — Leaflet scales the zoom-16
+    // tiles down to a small fragment and the rest is bare background.
+    // So climb out to the overview first, let its tiles load, then dive
+    // to the next city. From the overview the direct leg already shows
+    // a full map, so it needs no staging.
+    if (fromCity && map && map.getZoom() >= 10) {
+      stagedTarget = i; stagedCaption = caption; flightStage = 'out';
+      pendingOpen = -1;
+      flying = true;
+      setRouteVisible(false);
+      setFlyingUI(true, caption);
+      var pad = overviewPadding();
+      map.flyToBounds(bounds, {
+        paddingTopLeft: pad.paddingTopLeft,
+        paddingBottomRight: pad.paddingBottomRight,
+        duration: reduce ? 0 : 1.5
+      });
+      if (reduce) { flightStage = null; startCityFlightIn(i, caption); }
+      return;
+    }
+    startCityFlightIn(i, caption);
+  }
+  function startCityFlightIn(i, caption) {
     var m = MARKETS[i];
     pendingOpen = i;
     flying = true;
@@ -327,7 +356,7 @@
     map.flyToBounds(box, {
       paddingTopLeft: [20, 80],
       paddingBottomRight: [padRight, padBottom],
-      duration: reduce ? 0 : 3.0
+      duration: reduce ? 0 : 2.2
     });
     if (reduce) { pendingOpen = -1; flying = false; openPanel(i); }
   }
@@ -523,6 +552,19 @@
       document.getElementById('map').classList.toggle('map-zoomed', map.getZoom() >= 10);
       updateHUD();
       updateRouteVisibility();
+      if (flightStage === 'out') {
+        // v5.1: climb-out finished at the overview — let its tiles load
+        // for a beat, then dive to the staged city. Guarded: if the user
+        // flew home or started another flight meanwhile, do nothing.
+        flightStage = 'in';
+        var target = stagedTarget, cap = stagedCaption;
+        setTimeout(function () {
+          if (flightStage !== 'in') return;
+          flightStage = null;
+          startCityFlightIn(target, cap);
+        }, reduce ? 50 : 450);
+        return;
+      }
       if (pendingOpen >= 0) {
         var idx = pendingOpen; pendingOpen = -1; flying = false;
         // Let the landed map breathe for a beat before the panel opens,

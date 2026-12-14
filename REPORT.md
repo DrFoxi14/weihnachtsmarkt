@@ -1,6 +1,24 @@
 # REPORT — Weihnachtsmärkte aus der Luft
 
 Projekt: „Projekt – Weihnachten", Thema: Weihnachtsmarkt.
+
+## Version 5.1 — Harta rămâne vizibilă în zbor + mai multă zăpadă (14. Dez. 2026)
+
+Paul (pe laptop): la trecerea de la un oraș la altul nu se mai vedea harta, doar vișiniu. Pe telefon se vedea bine.
+
+### Cauza, reprodusă în browser pe desktop 1920×959
+Nu era o eroare de tile-uri și nici un overlay. La zborul Nürnberg → Dresda, la ~6,5 km altitudine, aproape tot ecranul era vișiniu solid, cu doar o fâșie îngustă de hartă (~150 px) în jurul Nürnbergului; Dresda → Wien era și mai rău (fragment ~110×70 px). După fiecare aterizare harta se încărca complet. Cauza: animația `flyToBounds` a Leaflet nu cere tile-uri pentru nivelurile intermediare de zoom — scalează cu CSS tile-urile deja încărcate. Pornind de la un oraș aterizat (zoom 16), tile-urile acoperă doar câteva sute de metri, așa că la zoom-out se micșorează într-un fragment mic, iar restul ecranului arată fundalul containerului hărții — care era vișiniu (`--bg: #15040c`). Zborul dinspre overview nu avea problema, pentru că acolo tile-urile de zoom mic erau deja încărcate.
+
+### Fixul (două straturi, ambele în `style.css` / `script.js`)
+1. **Fundalul hărții = griul tile-urilor Esri, nu vișiniu.** `#map` și `.leaflet-container` au acum `#414143` — culoarea de bază a tile-urilor Esri World Dark Gray, măsurată dintr-un tile real (65, 65, 67). Zona neacoperită în timpul zborului se citește acum ca hartă întunecată, nu ca o gaură vișinie. Designul vișiniu/auriu al restului paginii e neatins.
+2. **Zbor în două etape, oraș → oraș.** `startCityFlight()` urcă mai întâi la overview (`flyToBounds` pe bounds, 1,5 s), așteaptă 450 ms să se încarce tile-urile de zoom mic, apoi coboară spre următorul oraș (2,2 s). Din overview zborul direct a rămas cum era — acolo harta era deja vizibilă. Starea `flightStage` (`out`/`in`) + `stagedTarget`/`stagedCaption` previn pornirea coborârii dacă între timp utilizatorul a zburat acasă sau a pornit alt zbor. Modul Film, Prev/Next și clickul pe markeri trec tot prin `flyToCity()`, deci primesc automat zborul în etape.
+3. **Ninsoare mai bogată, tot de lux.** Desktop 36 → 72 fulgi, mobil 22 → 42; fulgi puțin mai mari (0,7–2,3 px) și mai vizibili (opacitate 0,2–0,55), plus ~15% fulgi mari și moi (2,4–3,4 px, opacitate 0,08–0,15) pentru adâncime. Viteza rămâne lentă.
+
+### Verificare (14. Dez. 2026, Chromium headless local, 1440×900)
+- `node --check script.js`: OK, fără erori JS ale paginii (doar `ERR_TUNNEL_CONNECTION_FAILED` la tile-uri — limitarea cunoscută a sandboxului, tile-urile Esri răspund HTTP 200 prin curl).
+- Zbor Nürnberg → Dresda: la urcare (19 km) și la coborâre (13 km) ecranul e gri uniform, cu markerul vizibil și ninsoarea mai densă — fără vișiniu. Aterizare Dresda: HUD „Dresden · 2 / 5", „Höhe ca. 313 m", panel deschis, galerie 1/4.
+- Overview și panelul aterizat arată ca înainte; ninsoarea e mai prezentă, dar tot discretă.
+- Verificarea finală pe site-ul live, după publicare, rămâne de făcut într-un browser real (acolo tile-urile se încarcă și etapa de overview a zborului se vede cu hartă adevărată, nu doar cu fundal gri).
 Seite: `index.html` (+ `style.css`, `script.js`, `assets/` mit 20 Fotos,
 `vendor/leaflet/` mit der Kartenbibliothek).
 Sprache: Deutsch (Hauptsprache), mit kurzer rumänischer Zusammenfassung
